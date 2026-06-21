@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Белые нити — OSINT-расследования</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+        /* ===== RESET ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --black: #000000;
+            --black-soft: #050505;
+            --black-surface: #0a0a0a;
+            --black-card: #0d0d0d;
+            --black-border: #1a1a1a;
+            --black-border-hover: #2a2a2a;
+            --white: #f5f5f5;
+            --gray: #888888;
+            --gray-light: #aaaaaa;
+            --gray-muted: #444444;
+            --chat-bot: #0d0d0d;
+            --chat-user: #1a1a1a;
+            --chat-border: #2a2a2a;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--black);
+            color: var(--white);
+            line-height: 1.6;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        ::selection {
+            background: var(--white);
+            color: var(--black);
+        }
+
+        ::-webkit-scrollbar {
+            width: 3px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--black);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--white);
+            border-radius: 20px;
+            opacity: 0.3;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 0 28px;
+        }
+
+        /* ===== ФОН ===== */
+        .glow-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.03) 0%, transparent 60%),
+                radial-gradient(ellipse at 20% 80%, rgba(255, 255, 255, 0.01) 0%, transparent 40%),
+                radial-gradient(ellipse at 80% 20%, rgba(255, 255, 255, 0.01) 0%, transparent 40%),
+                var(--black);
+            pointer-events: none;
+        }
+
+        .glow-center {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 800px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.02) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+            animation: pulseGlow 6s ease-in-out infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        /* ===== ПОЯВЛЕНИЕ ===== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+
+        .reveal-left {
+            opacity: 0;
+            transform: translateX(-40px);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-left.visible { opacity: 1; transform: translateX(0); }
+
+        .reveal-right {
+            opacity: 0;
+            transform: translateX(40px);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-right.visible { opacity: 1; transform: translateX(0); }
+
+        .reveal-scale {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+                        transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-scale.visible { opacity: 1; transform: scale(1); }
+
+        .delay-1 { transition-delay: 0.05s; }
+        .delay-2 { transition-delay: 0.10s; }
+        .delay-3 { transition-delay: 0.15s; }
+        .delay-4 { transition-delay: 0.20s; }
+        .delay-5 { transition-delay: 0.25s; }
+        .delay-6 { transition-delay: 0.30s; }
+        .delay-7 { transition-delay: 0.35s; }
+        .delay-8 { transition-delay: 0.40s; }
+
+        /* ============================================================
+                   ШАПКА
+                   ============================================================ */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            padding: 14px 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(20px) saturate(1.4);
+            -webkit-backdrop-filter: blur(20px) saturate(1.4);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .header.scrolled {
+            background: rgba(0, 0, 0, 0.96);
+            border-bottom-color: rgba(255, 255, 255, 0.04);
+            box-shadow: 0 8px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .header .container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--white);
+            text-shadow: 0 0 40px rgba(255, 255, 255, 0.15), 0 0 80px rgba(255, 255, 255, 0.05);
+            animation: logoGlow 4s ease-in-out infinite;
+        }
+
+        @keyframes logoGlow {
+            0%, 100% { text-shadow: 0 0 40px rgba(255, 255, 255, 0.15), 0 0 80px rgba(255, 255, 255, 0.05); }
+            50% { text-shadow: 0 0 60px rgba(255, 255, 255, 0.25), 0 0 120px rgba(255, 255, 255, 0.08); }
+        }
+
+        .logo-icon {
+            width: 34px;
+            height: 34px;
+            border: 1.5px solid rgba(255, 255, 255, 0.12);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            color: var(--white);
+            background: rgba(255, 255, 255, 0.02);
+            transition: all 0.6s ease;
+        }
+        .logo:hover .logo-icon { transform: rotate(180deg); border-color: rgba(255, 255, 255, 0.25); }
+
+        .logo .accent { color: var(--white); }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* ===== ПЕРЕКЛЮЧАТЕЛЬ ЯЗЫКОВ ===== */
+        .lang-switcher {
+            display: flex;
+            gap: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 30px;
+            padding: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: none;
+            color: var(--gray-muted);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Space Grotesk', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .lang-btn:hover {
+            color: var(--gray);
+        }
+
+        .lang-btn.active {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--white);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 28px;
+            list-style: none;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--gray);
+            align-items: center;
+        }
+
+        .nav-links a {
+            position: relative;
+            transition: color 0.4s ease;
+            padding: 4px 0;
+        }
+
+        .nav-links a::before {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 1.5px;
+            background: var(--white);
+            transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .nav-links a:hover {
+            color: var(--white);
+        }
+        .nav-links a:hover::before {
+            width: 100%;
+        }
+
+        .nav-cta {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--white) !important;
+            padding: 8px 22px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.4s ease !important;
+        }
+        .nav-cta::before { display: none !important; }
+        .nav-cta:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        /* ============================================================
+                   HERO
+                   ============================================================ */
+        .hero {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 120px 0 60px;
+            overflow: hidden;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-content { position: relative; }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            padding: 6px 18px 6px 14px;
+            border-radius: 40px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--gray);
+            letter-spacing: 0.5px;
+            margin-bottom: 24px;
+        }
+
+        .hero-badge .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--white);
+            animation: breathe 2s ease-in-out infinite;
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 0.9; transform: scale(1.2); }
+        }
+
+        .hero h1 {
+            font-size: 56px;
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: -1.5px;
+            margin-bottom: 20px;
+            color: var(--white);
+            text-shadow: 0 0 60px rgba(255, 255, 255, 0.03);
+        }
+
+        .hero h1 .highlight {
+            background: linear-gradient(135deg, var(--white), var(--gray-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero p {
+            font-size: 17px;
+            color: var(--gray);
+            max-width: 480px;
+            line-height: 1.8;
+            margin-bottom: 36px;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 36px;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-primary {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--white);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .btn-primary:hover {
+            background: rgba(255, 255, 255, 0.10);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 48px rgba(255, 255, 255, 0.03);
+        }
+        .btn-primary .arrow { display: inline-block; transition: transform 0.4s ease; }
+        .btn-primary:hover .arrow { transform: translateX(6px); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--white);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .btn-outline:hover {
+            border-color: rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.02);
+            transform: translateY(-3px);
+        }
+
+        .hero-visual {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .hero-orb {
+            width: 400px;
+            height: 400px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.02), transparent 70%);
+            border: 1px solid rgba(255, 255, 255, 0.015);
+            animation: floatOrb 10s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        @keyframes floatOrb {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            25% { transform: translate(20px, -20px) scale(1.02); }
+            50% { transform: translate(-10px, 20px) scale(0.98); }
+            75% { transform: translate(15px, 10px) scale(1.01); }
+        }
+
+        .hero-orb::before {
+            content: '';
+            position: absolute;
+            inset: 20px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.015);
+            animation: floatOrb 14s ease-in-out infinite reverse;
+        }
+
+        .hero-orb .center-icon {
+            font-size: 60px;
+            font-weight: 200;
+            color: rgba(255, 255, 255, 0.03);
+            letter-spacing: -4px;
+            animation: pulseGlow 4s ease-in-out infinite;
+        }
+
+        .hero-orb .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.015);
+        }
+        .hero-orb .ring:nth-child(2) { width: 320px; height: 320px; animation: rotateRing 30s linear infinite; }
+        .hero-orb .ring:nth-child(3) { width: 240px; height: 240px; animation: rotateRingReverse 22s linear infinite; border-color: rgba(255, 255, 255, 0.01); }
+        .hero-orb .ring:nth-child(4) { width: 160px; height: 160px; animation: rotateRing 18s linear infinite; border-color: rgba(255, 255, 255, 0.01); }
+        .hero-orb .ring:nth-child(5) { width: 80px; height: 80px; animation: rotateRingReverse 12s linear infinite; border-color: rgba(255, 255, 255, 0.015); }
+
+        @keyframes rotateRing { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes rotateRingReverse { 0% { transform: rotate(0deg); } 100% { transform: rotate(-360deg); } }
+
+        /* ============================================================
+                   SECTION
+                   ============================================================ */
+        .section {
+            position: relative;
+            z-index: 1;
+            padding: 100px 0;
+        }
+        .section-dark {
+            background: rgba(255, 255, 255, 0.005);
+            border-top: 1px solid rgba(255, 255, 255, 0.015);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.015);
+        }
+
+        .section-header {
+            text-align: center;
+            max-width: 640px;
+            margin: 0 auto 56px;
+        }
+        .section-header .label {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--gray-muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            opacity: 0.4;
+        }
+        .section-header h2 {
+            font-size: 40px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+            color: var(--white);
+            text-shadow: 0 0 40px rgba(255, 255, 255, 0.02);
+        }
+        .section-header h2 .highlight {
+            background: linear-gradient(135deg, var(--white), var(--gray-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .section-header p {
+            color: var(--gray);
+            font-size: 17px;
+            margin-top: 12px;
+            line-height: 1.7;
+        }
+
+        /* ===== SERVICES ===== */
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+        .service-card {
+            background: rgba(255, 255, 255, 0.015);
+            border-radius: 16px;
+            padding: 28px 24px 24px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+            cursor: default;
+        }
+        .service-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--white), transparent);
+            opacity: 0;
+            transition: opacity 0.6s ease;
+        }
+        .service-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(255, 255, 255, 0.04);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .service-card:hover::after { opacity: 0.5; }
+        .service-card .icon-wrap {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 300;
+            color: var(--white);
+            margin-bottom: 16px;
+            transition: all 0.6s ease;
+        }
+        .service-card:hover .icon-wrap {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.04);
+            transform: rotate(10deg) scale(1.05);
+        }
+        .service-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            letter-spacing: -0.2px;
+            color: var(--white);
+        }
+        .service-card p {
+            font-size: 13px;
+            color: var(--gray);
+            line-height: 1.7;
+        }
+        .service-card .tag {
+            display: inline-block;
+            margin-top: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--gray-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            opacity: 0.2;
+            transition: all 0.4s ease;
+        }
+        .service-card:hover .tag { opacity: 0.5; color: var(--white); }
+
+        /* ===== PROCESS ===== */
+        .process-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+        .process-step {
+            background: rgba(255, 255, 255, 0.015);
+            border-radius: 16px;
+            padding: 32px 24px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            text-align: center;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+        .process-step:hover {
+            border-color: rgba(255, 255, 255, 0.04);
+            transform: translateY(-6px);
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .process-step .number {
+            font-size: 48px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.03);
+            line-height: 1;
+            margin-bottom: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.6s ease;
+        }
+        .process-step:hover .number {
+            color: rgba(255, 255, 255, 0.06);
+            transform: scale(1.05);
+        }
+        .process-step h4 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--white);
+        }
+        .process-step p {
+            font-size: 13px;
+            color: var(--gray);
+            line-height: 1.6;
+        }
+
+        /* ===== CASES ===== */
+        .cases-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+        .case-card {
+            background: rgba(255, 255, 255, 0.015);
+            border-radius: 16px;
+            padding: 32px 28px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .case-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(255, 255, 255, 0.04);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .case-card .case-tag {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--gray-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            border-radius: 40px;
+            margin-bottom: 14px;
+            opacity: 0.4;
+            transition: all 0.4s ease;
+        }
+        .case-card:hover .case-tag {
+            opacity: 0.8;
+            border-color: rgba(255, 255, 255, 0.04);
+            color: var(--white);
+        }
+        .case-card h4 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+            color: var(--white);
+        }
+        .case-card p {
+            font-size: 14px;
+            color: var(--gray);
+            line-height: 1.7;
+        }
+        .case-card .case-meta {
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 12px;
+            color: var(--gray-muted);
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.015);
+        }
+        .case-card .case-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.4s ease;
+        }
+        .case-card:hover .case-meta span { color: var(--gray); }
+
+        /* ===== CONTACT ===== */
+        .contact-wrap {
+            background: rgba(255, 255, 255, 0.015);
+            border-radius: 20px;
+            padding: 60px 56px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.6s ease;
+        }
+        .contact-wrap:hover { border-color: rgba(255, 255, 255, 0.04); }
+        .contact-wrap .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            position: relative;
+            z-index: 1;
+        }
+        .contact-wrap h2 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 12px;
+            color: var(--white);
+        }
+        .contact-wrap .sub {
+            color: var(--gray);
+            font-size: 16px;
+            line-height: 1.7;
+        }
+
+        .contact-links {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 24px;
+        }
+        .contact-links a {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.015);
+            border-radius: 12px;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            font-weight: 500;
+            font-size: 15px;
+            color: var(--gray);
+        }
+        .contact-links a:hover {
+            border-color: rgba(255, 255, 255, 0.04);
+            background: rgba(255, 255, 255, 0.02);
+            transform: translateX(6px);
+            color: var(--white);
+        }
+        .contact-links a .link-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: var(--white);
+            transition: all 0.5s ease;
+        }
+        .contact-links a:hover .link-icon {
+            background: rgba(255, 255, 255, 0.04);
+            transform: scale(1.05);
+        }
+        .contact-links .primary-link {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.03);
+            color: var(--white);
+        }
+        .contact-links .primary-link .link-icon {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .contact-info-box {
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 12px;
+            padding: 24px 28px;
+            border: 1px solid rgba(255, 255, 255, 0.015);
+            transition: all 0.5s ease;
+        }
+        .contact-info-box:hover { border-color: rgba(255, 255, 255, 0.03); }
+        .contact-info-box h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--gray);
+            margin-bottom: 14px;
+            letter-spacing: 0.5px;
+        }
+        .contact-info-box ul {
+            list-style: none;
+            font-size: 14px;
+            color: var(--gray);
+            line-height: 2.2;
+        }
+        .contact-info-box ul li {
+            transition: all 0.3s ease;
+        }
+        .contact-info-box ul li:hover {
+            color: var(--white);
+            transform: translateX(4px);
+        }
+        .contact-info-box ul li strong {
+            color: var(--white);
+            font-weight: 600;
+        }
+        .contact-info-box .note {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.015);
+            font-size: 13px;
+            color: var(--gray-muted);
+        }
+
+        /* ============================================================
+                   FOOTER
+                   ============================================================ */
+        .footer {
+            position: relative;
+            z-index: 1;
+            padding: 40px 0 28px;
+            border-top: 1px solid rgba(255, 255, 255, 0.015);
+            text-align: center;
+            font-size: 13px;
+            color: var(--gray-muted);
+        }
+        .footer span { color: var(--white); }
+        .footer .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-bottom: 16px;
+            font-size: 12px;
+        }
+        .footer .footer-links a {
+            color: var(--gray-muted);
+            transition: all 0.4s ease;
+            position: relative;
+        }
+        .footer .footer-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 1px;
+            background: var(--white);
+            transition: width 0.4s ease;
+        }
+        .footer .footer-links a:hover {
+            color: var(--white);
+        }
+        .footer .footer-links a:hover::after {
+            width: 100%;
+        }
+
+        /* ============================================================
+                   ЧАТ-КОНСУЛЬТАНТ
+                   ============================================================ */
+        .chat-toggle {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 2000;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: var(--white);
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .chat-toggle:hover {
+            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .chat-toggle .status-dot {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4ade80;
+            border: 2px solid var(--black);
+            animation: breathe 2s ease-in-out infinite;
+        }
+
+        .chat-window {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            z-index: 1999;
+            width: 380px;
+            max-height: 520px;
+            background: var(--black-card);
+            border: 1px solid var(--chat-border);
+            border-radius: 20px;
+            box-shadow: 0 20px 80px rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            animation: chatOpen 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .chat-window.open {
+            display: flex;
+        }
+
+        @keyframes chatOpen {
+            0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .chat-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--chat-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .chat-header-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 15px;
+            color: var(--white);
+        }
+
+        .chat-header-title .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: breathe 2s ease-in-out infinite;
+        }
+
+        .chat-close {
+            background: none;
+            border: none;
+            color: var(--gray-muted);
+            font-size: 20px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+            padding: 0 4px;
+        }
+
+        .chat-close:hover {
+            color: var(--white);
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 16px 20px;
+            overflow-y: auto;
+            max-height: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 3px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: var(--gray-muted);
+            border-radius: 20px;
+        }
+
+        .chat-msg {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.6;
+            animation: msgIn 0.3s ease;
+        }
+
+        @keyframes msgIn {
+            0% { opacity: 0; transform: translateY(6px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .chat-msg.bot {
+            background: var(--chat-bot);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--gray-light);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-msg.user {
+            background: var(--chat-user);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--white);
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-msg .typing {
+            display: flex;
+            gap: 4px;
+            padding: 4px 0;
+        }
+
+        .chat-msg .typing span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--gray-muted);
+            animation: typingDot 1.4s ease-in-out infinite;
+        }
+
+        .chat-msg .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .chat-msg .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingDot {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.3; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        .chat-input-area {
+            padding: 12px 16px 16px;
+            border-top: 1px solid var(--chat-border);
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            padding: 10px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--white);
+            font-size: 14px;
+            font-family: 'Space Grotesk', sans-serif;
+            transition: border-color 0.3s ease;
+            outline: none;
+        }
+
+        .chat-input-area input::placeholder {
+            color: var(--gray-muted);
+        }
+
+        .chat-input-area input:focus {
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-input-area button {
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--white);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Space Grotesk', sans-serif;
+            white-space: nowrap;
+        }
+
+        .chat-input-area button:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-input-area button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* ============================================================
+                   RESPONSIVE
+                   ============================================================ */
+        @media (max-width: 1200px) {
+            .services-grid { grid-template-columns: repeat(2, 1fr); }
+            .process-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 992px) {
+            .hero-grid { grid-template-columns: 1fr; text-align: center; gap: 40px; }
+            .hero p { margin-left: auto; margin-right: auto; }
+            .hero-buttons { justify-content: center; }
+            .hero-orb { width: 280px; height: 280px; }
+            .hero-orb .ring:nth-child(2) { width: 220px; height: 220px; }
+            .hero-orb .ring:nth-child(3) { width: 160px; height: 160px; }
+            .hero-orb .ring:nth-child(4) { width: 100px; height: 100px; }
+            .hero-orb .ring:nth-child(5) { width: 60px; height: 60px; }
+            .hero h1 { font-size: 38px; }
+            .contact-wrap .grid-2 { grid-template-columns: 1fr; gap: 32px; }
+            .contact-wrap { padding: 40px 28px; }
+            .cases-grid { grid-template-columns: 1fr; }
+            .section-header h2 { font-size: 30px; }
+            .chat-window { width: 340px; right: 16px; bottom: 90px; }
+            .header .container { flex-wrap: wrap; justify-content: center; }
+            .header-right { flex-wrap: wrap; justify-content: center; }
+            .nav-links { gap: 16px; flex-wrap: wrap; justify-content: center; }
+        }
+
+        @media (max-width: 640px) {
+            .header .container { flex-direction: column; }
+            .nav-links { gap: 12px; font-size: 13px; }
+            .services-grid { grid-template-columns: 1fr; }
+            .process-grid { grid-template-columns: 1fr; }
+            .hero h1 { font-size: 28px; }
+            .btn { padding: 12px 24px; font-size: 13px; }
+            .hero-orb { width: 200px; height: 200px; }
+            .hero-orb .ring:nth-child(2) { width: 160px; height: 160px; }
+            .hero-orb .ring:nth-child(3) { width: 120px; height: 120px; }
+            .hero-orb .ring:nth-child(4) { width: 80px; height: 80px; }
+            .hero-orb .ring:nth-child(5) { width: 50px; height: 50px; }
+            .contact-wrap { padding: 28px 16px; }
+            .section { padding: 60px 0; }
+            .hero { min-height: auto; padding: 100px 0 40px; }
+            .chat-window { width: 300px; right: 10px; bottom: 80px; max-height: 450px; }
+            .chat-toggle { width: 52px; height: 52px; font-size: 24px; bottom: 20px; right: 20px; }
+            .lang-btn { font-size: 10px; padding: 3px 8px; }
+            .logo { font-size: 18px; }
+            .logo-icon { width: 28px; height: 28px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== ФОН ===== -->
+    <div class="glow-bg"></div>
+    <div class="glow-center"></div>
+
+    <!-- ============================================================
+    ШАПКА
+    ============================================================ -->
+    <header class="header" id="header">
+        <div class="container">
+            <div class="logo">
+                <div class="logo-icon">✦</div>
+                <span>Белые</span> <span class="accent">нити</span>
+            </div>
+            <div class="header-right">
+                <ul class="nav-links">
+                    <li><a href="#services" data-i18n="nav-services">Услуги</a></li>
+                    <li><a href="#process" data-i18n="nav-process">Процесс</a></li>
+                    <li><a href="#cases" data-i18n="nav-cases">Кейсы</a></li>
+                    <li><a href="#contact" class="nav-cta" data-i18n="nav-cta">Обсудить задачу</a></li>
+                </ul>
+                <div class="lang-switcher">
+                    <button class="lang-btn active" data-lang="ru">RU</button>
+                    <button class="lang-btn" data-lang="en">EN</button>
+                    <button class="lang-btn" data-lang="fr">FR</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ============================================================
+    HERO
+    ============================================================ -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-grid">
+                <div class="hero-content">
+                    <div class="hero-badge reveal">
+                        <span class="dot"></span>
+                        <span data-i18n="hero-badge">OSINT-расследования с 2015</span>
+                    </div>
+                    <h1 class="reveal delay-2">
+                        <span data-i18n="hero-title1">Поиск, анализ и верификация</span><br />
+                        <span class="highlight" data-i18n="hero-title2">данных из открытых источников</span>
+                    </h1>
+                    <p class="reveal delay-3" data-i18n="hero-desc">
+                        Выявление скрытых связей, поиск активов, идентификация анонимов,
+                        восстановление удалённого контента и анализ цифровых угроз.
+                    </p>
+                    <div class="hero-buttons reveal delay-4">
+                        <a href="#contact" class="btn btn-primary">
+                            <span data-i18n="hero-btn1">Поставить задачу</span>
+                            <span class="arrow">→</span>
+                        </a>
+                        <a href="#services" class="btn btn-outline">
+                            <span class="arrow">◆</span>
+                            <span data-i18n="hero-btn2">Изучить услуги</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="hero-visual reveal-right delay-3">
+                    <div class="hero-orb">
+                        <span class="ring"></span>
+                        <span class="ring"></span>
+                        <span class="ring"></span>
+                        <span class="ring"></span>
+                        <span class="center-icon">◈</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+    SERVICES
+    ============================================================ -->
+    <section class="section section-dark" id="services">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label" data-i18n="services-label">— Услуги</div>
+                <h2><span data-i18n="services-title">Что мы</span> <span class="highlight" data-i18n="services-title-highlight">умеем</span></h2>
+                <p data-i18n="services-desc">Полный спектр OSINT-работ — от поиска человека до анализа цифровых угроз</p>
+            </div>
+            <div class="services-grid">
+                <div class="service-card reveal delay-1">
+                    <div class="icon-wrap">◆</div>
+                    <h3 data-i18n="s1-title">Цифровой профиль</h3>
+                    <p data-i18n="s1-desc">Полный портрет человека по открытым данным: соцсети, реестры, медиа.</p>
+                    <span class="tag" data-i18n="s1-tag">Идентификация</span>
+                </div>
+                <div class="service-card reveal delay-2">
+                    <div class="icon-wrap">◈</div>
+                    <h3 data-i18n="s2-title">Активы и банкротство</h3>
+                    <p data-i18n="s2-desc">Поиск недвижимости, счетов, судебных историй и признаков банкротства.</p>
+                    <span class="tag" data-i18n="s2-tag">Финансы</span>
+                </div>
+                <div class="service-card reveal delay-3">
+                    <div class="icon-wrap">◉</div>
+                    <h3 data-i18n="s3-title">Санкционные списки</h3>
+                    <p data-i18n="s3-desc">Проверка по всем международным санкционным базам и реестрам.</p>
+                    <span class="tag" data-i18n="s3-tag">Комплаенс</span>
+                </div>
+                <div class="service-card reveal delay-4">
+                    <div class="icon-wrap">◊</div>
+                    <h3 data-i18n="s4-title">Анализ связей</h3>
+                    <p data-i18n="s4-desc">Выявление скрытых связей между людьми, группами и сообществами.</p>
+                    <span class="tag" data-i18n="s4-tag">Сети</span>
+                </div>
+                <div class="service-card reveal delay-5">
+                    <div class="icon-wrap">◇</div>
+                    <h3 data-i18n="s5-title">Идентификация анонимов</h3>
+                    <p data-i18n="s5-desc">Установление личности владельцев анонимных аккаунтов и псевдонимов.</p>
+                    <span class="tag" data-i18n="s5-tag">Анонимность</span>
+                </div>
+                <div class="service-card reveal delay-6">
+                    <div class="icon-wrap">✦</div>
+                    <h3 data-i18n="s6-title">Киберугрозы</h3>
+                    <p data-i18n="s6-desc">Обнаружение фишинга, анализ утечек, портрет злоумышленника.</p>
+                    <span class="tag" data-i18n="s6-tag">Безопасность</span>
+                </div>
+                <div class="service-card reveal delay-7">
+                    <div class="icon-wrap">❖</div>
+                    <h3 data-i18n="s7-title">Восстановление контента</h3>
+                    <p data-i18n="s7-desc">Поиск удалённых страниц, архивов и скрытых публикаций.</p>
+                    <span class="tag" data-i18n="s7-tag">Архивация</span>
+                </div>
+                <div class="service-card reveal delay-8">
+                    <div class="icon-wrap">⎔</div>
+                    <h3 data-i18n="s8-title">Установление местонахождения</h3>
+                    <p data-i18n="s8-desc">Определение актуального местоположения по цифровым следам.</p>
+                    <span class="tag" data-i18n="s8-tag">Геолокация</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+    PROCESS
+    ============================================================ -->
+    <section class="section" id="process">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label" data-i18n="process-label">— Процесс</div>
+                <h2><span data-i18n="process-title">Как мы</span> <span class="highlight" data-i18n="process-title-highlight">работаем</span></h2>
+                <p data-i18n="process-desc">Прозрачный процесс от постановки задачи до готового отчёта</p>
+            </div>
+            <div class="process-grid">
+                <div class="process-step reveal-scale delay-1">
+                    <div class="number">01</div>
+                    <h4 data-i18n="p1-title">Оценка</h4>
+                    <p data-i18n="p1-desc">Анализируем задачу, сообщаем стоимость и сроки в течение нескольких часов.</p>
+                </div>
+                <div class="process-step reveal-scale delay-2">
+                    <div class="number">02</div>
+                    <h4 data-i18n="p2-title">Оплата</h4>
+                    <p data-i18n="p2-desc">Работаем только после 100% предоплаты. Стоимость фиксируется до старта.</p>
+                </div>
+                <div class="process-step reveal-scale delay-3">
+                    <div class="number">03</div>
+                    <h4 data-i18n="p3-title">Расследование</h4>
+                    <p data-i18n="p3-desc">Команда подключает все доступные источники и передовые методики OSINT.</p>
+                </div>
+                <div class="process-step reveal-scale delay-4">
+                    <div class="number">04</div>
+                    <h4 data-i18n="p4-title">Результат</h4>
+                    <p data-i18n="p4-desc">Передаём отчёт в удобном формате: PDF, Excel, дашборд или презентация.</p>
+                </div>
+            </div>
+            <div style="text-align:center; margin-top: 48px;">
+                <a href="#contact" class="btn btn-primary reveal delay-3">
+                    <span data-i18n="process-cta">Обсудить задачу</span>
+                    <span class="arrow">→</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+    CASES
+    ============================================================ -->
+    <section class="section section-dark" id="cases">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label" data-i18n="cases-label">— Кейсы</div>
+                <h2><span data-i18n="cases-title">Наши</span> <span class="highlight" data-i18n="cases-title-highlight">расследования</span></h2>
+                <p data-i18n="cases-desc">Реальные примеры работ, выполненных нашей командой</p>
+            </div>
+            <div class="cases-grid">
+                <div class="case-card reveal-left delay-1">
+                    <div class="case-tag" data-i18n="c1-tag">Личность</div>
+                    <h4 data-i18n="c1-title">Идентификация анонимного вымогателя</h4>
+                    <p data-i18n="c1-desc">По нику и фрагменту фото установили реального человека, передали данные в правоохранительные органы.</p>
+                    <div class="case-meta">
+                        <span>◈ 3 недели</span>
+                        <span>◈ 12 источников</span>
+                    </div>
+                </div>
+                <div class="case-card reveal-right delay-2">
+                    <div class="case-tag" data-i18n="c2-tag">Активы</div>
+                    <h4 data-i18n="c2-title">Скрытая недвижимость в Европе</h4>
+                    <p data-i18n="c2-desc">Обнаружили 4 объекта недвижимости, зарегистрированные через офшорные компании на фигуранта дела.</p>
+                    <div class="case-meta">
+                        <span>◈ 5 недель</span>
+                        <span>◈ 8 юрисдикций</span>
+                    </div>
+                </div>
+                <div class="case-card reveal-left delay-3">
+                    <div class="case-tag" data-i18n="c3-tag">Мониторинг</div>
+                    <h4 data-i18n="c3-title">Утечка данных банка</h4>
+                    <p data-i18n="c3-desc">Восстановили удалённый архив с клиентской базой, установили источник утечки внутри организации.</p>
+                    <div class="case-meta">
+                        <span>◈ 2 недели</span>
+                        <span>◈ 1.2M записей</span>
+                    </div>
+                </div>
+                <div class="case-card reveal-right delay-4">
+                    <div class="case-tag" data-i18n="c4-tag">Связи</div>
+                    <h4 data-i18n="c4-title">Преступная сеть в Telegram</h4>
+                    <p data-i18n="c4-desc">Проанализировали более 40 каналов, выявили организаторов и их криптокошельки.</p>
+                    <div class="case-meta">
+                        <span>◈ 4 недели</span>
+                        <span>◈ 56 участников</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+    CONTACT
+    ============================================================ -->
+    <section class="section" id="contact">
+        <div class="container">
+            <div class="contact-wrap reveal-scale">
+                <div class="grid-2">
+                    <div>
+                        <div class="label" style="font-size:12px;font-weight:600;color:var(--gray-muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;opacity:0.4;" data-i18n="contact-label">— Контакты</div>
+                        <h2><span data-i18n="contact-title">Свяжитесь</span> <span class="highlight" data-i18n="contact-title-highlight">с нами</span></h2>
+                        <p class="sub" data-i18n="contact-desc">Самый простой способ — написать владельцу или совладельцу форума</p>
+                        <div class="contact-links">
+                            <a href="http://t.me/osintpicture" target="_blank" class="primary-link">
+                                <span class="link-icon">✦</span>
+                                @osintpicture
+                                <span style="margin-left:auto;font-size:12px;color:var(--gray-muted);" data-i18n="contact-owner">владелец</span>
+                            </a>
+                            <a href="http://osintoholic.t.me/" target="_blank">
+                                <span class="link-icon">◈</span>
+                                @osintoholic
+                                <span style="margin-left:auto;font-size:12px;color:var(--gray-muted);" data-i18n="contact-coowner">совладелец</span>
+                            </a>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="contact-info-box">
+                            <h4 data-i18n="contact-how">Как правильно поставить задачу</h4>
+                            <ul>
+                                <li><strong>1.</strong> <span data-i18n="contact-q1">Что ищем — человека, компанию, актив или утечку.</span></li>
+                                <li><strong>2.</strong> <span data-i18n="contact-q2">Что уже известно — ФИО, ссылки, никнеймы, номера.</span></li>
+                                <li><strong>3.</strong> <span data-i18n="contact-q3">Какой результат нужен — отчёт, факт или мониторинг.</span></li>
+                                <li><strong>4.</strong> <span data-i18n="contact-q4">Сроки — если критичны, укажите сразу.</span></li>
+                            </ul>
+                            <div class="note" data-i18n="contact-note">Заявки без внятного описания не рассматриваем.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+    FOOTER
+    ============================================================ -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-links">
+                <a href="#services" data-i18n="nav-services">Услуги</a>
+                <a href="#process" data-i18n="nav-process">Процесс</a>
+                <a href="#cases" data-i18n="nav-cases">Кейсы</a>
+                <a href="#contact" data-i18n="nav-cta">Контакты</a>
+            </div>
+            <p><span>Белые нити</span> — <span data-i18n="footer-text">OSINT-расследования по открытым данным</span></p>
+            <p style="font-size:12px;opacity:0.2;margin-top:4px;" data-i18n="footer-note">Мы не нарушаем законодательство и не работаем с приватными данными</p>
+        </div>
+    </footer>
+
+    <!-- ============================================================
+    ЧАТ-КОНСУЛЬТАНТ
+    ============================================================ -->
+    <button class="chat-toggle" id="chatToggle" aria-label="Открыть чат">
+        <span>💬</span>
+        <span class="status-dot"></span>
+    </button>
+
+    <div class="chat-window" id="chatWindow">
+        <div class="chat-header">
+            <div class="chat-header-title">
+                <span class="dot"></span>
+                <span data-i18n="chat-title">AI-консультант</span>
+            </div>
+            <button class="chat-close" id="chatClose">✕</button>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="chat-msg bot">
+                <span data-i18n="chat-welcome">👋 Здравствуйте! Я AI-помощник «Белых нитей».<br />Чем могу помочь? Напишите ваш вопрос.</span>
+            </div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="Напишите сообщение..." data-i18n-placeholder="chat-placeholder" />
+            <button id="chatSend"><span data-i18n="chat-send">Отправить</span></button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+    SCRIPTS
+    ============================================================ -->
+    <script>
+        // ============================================================
+        // 1. ПЕРЕКЛЮЧАТЕЛЬ ЯЗЫКОВ
+        // ============================================================
+
+        const translations = {
+            ru: {
+                'nav-services': 'Услуги',
+                'nav-process': 'Процесс',
+                'nav-cases': 'Кейсы',
+                'nav-cta': 'Обсудить задачу',
+                'hero-badge': 'OSINT-расследования с 2015',
+                'hero-title1': 'Поиск, анализ и верификация',
+                'hero-title2': 'данных из открытых источников',
+                'hero-desc': 'Выявление скрытых связей, поиск активов, идентификация анонимов, восстановление удалённого контента и анализ цифровых угроз.',
+                'hero-btn1': 'Поставить задачу',
+                'hero-btn2': 'Изучить услуги',
+                'services-label': '— Услуги',
+                'services-title': 'Что мы',
+                'services-title-highlight': 'умеем',
+                'services-desc': 'Полный спектр OSINT-работ — от поиска человека до анализа цифровых угроз',
+                's1-title': 'Цифровой профиль',
+                's1-desc': 'Полный портрет человека по открытым данным: соцсети, реестры, медиа.',
+                's1-tag': 'Идентификация',
+                's2-title': 'Активы и банкротство',
+                's2-desc': 'Поиск недвижимости, счетов, судебных историй и признаков банкротства.',
+                's2-tag': 'Финансы',
+                's3-title': 'Санкционные списки',
+                's3-desc': 'Проверка по всем международным санкционным базам и реестрам.',
+                's3-tag': 'Комплаенс',
+                's4-title': 'Анализ связей',
+                's4-desc': 'Выявление скрытых связей между людьми, группами и сообществами.',
+                's4-tag': 'Сети',
+                's5-title': 'Идентификация анонимов',
+                's5-desc': 'Установление личности владельцев анонимных аккаунтов и псевдонимов.',
+                's5-tag': 'Анонимность',
+                's6-title': 'Киберугрозы',
+                's6-desc': 'Обнаружение фишинга, анализ утечек, портрет злоумышленника.',
+                's6-tag': 'Безопасность',
+                's7-title': 'Восстановление контента',
+                's7-desc': 'Поиск удалённых страниц, архивов и скрытых публикаций.',
+                's7-tag': 'Архивация',
+                's8-title': 'Установление местонахождения',
+                's8-desc': 'Определение актуального местоположения по цифровым следам.',
+                's8-tag': 'Геолокация',
+                'process-label': '— Процесс',
+                'process-title': 'Как мы',
+                'process-title-highlight': 'работаем',
+                'process-desc': 'Прозрачный процесс от постановки задачи до готового отчёта',
+                'p1-title': 'Оценка',
+                'p1-desc': 'Анализируем задачу, сообщаем стоимость и сроки в течение нескольких часов.',
+                'p2-title': 'Оплата',
+                'p2-desc': 'Работаем только после 100% предоплаты. Стоимость фиксируется до старта.',
+                'p3-title': 'Расследование',
+                'p3-desc': 'Команда подключает все доступные источники и передовые методики OSINT.',
+                'p4-title': 'Результат',
+                'p4-desc': 'Передаём отчёт в удобном формате: PDF, Excel, дашборд или презентация.',
+                'process-cta': 'Обсудить задачу',
+                'cases-label': '— Кейсы',
+                'cases-title': 'Наши',
+                'cases-title-highlight': 'расследования',
+                'cases-desc': 'Реальные примеры работ, выполненных нашей командой',
+                'c1-tag': 'Личность',
+                'c1-title': 'Идентификация анонимного вымогателя',
+                'c1-desc': 'По нику и фрагменту фото установили реального человека, передали данные в правоохранительные органы.',
+                'c2-tag': 'Активы',
+                'c2-title': 'Скрытая недвижимость в Европе',
+                'c2-desc': 'Обнаружили 4 объекта недвижимости, зарегистрированные через офшорные компании на фигуранта дела.',
+                'c3-tag': 'Мониторинг',
+                'c3-title': 'Утечка данных банка',
+                'c3-desc': 'Восстановили удалённый архив с клиентской базой, установили источник утечки внутри организации.',
+                'c4-tag': 'Связи',
+                'c4-title': 'Преступная сеть в Telegram',
+                'c4-desc': 'Проанализировали более 40 каналов, выявили организаторов и их криптокошельки.',
+                'contact-label': '— Контакты',
+                'contact-title': 'Свяжитесь',
+                'contact-title-highlight': 'с нами',
+                'contact-desc': 'Самый простой способ — написать владельцу или совладельцу форума',
+                'contact-owner': 'владелец',
+                'contact-coowner': 'совладелец',
+                'contact-how': 'Как правильно поставить задачу',
+                'contact-q1': 'Что ищем — человека, компанию, актив или утечку.',
+                'contact-q2': 'Что уже известно — ФИО, ссылки, никнеймы, номера.',
+                'contact-q3': 'Какой результат нужен — отчёт, факт или мониторинг.',
+                'contact-q4': 'Сроки — если критичны, укажите сразу.',
+                'contact-note': 'Заявки без внятного описания не рассматриваем.',
+                'footer-text': 'OSINT-расследования по открытым данным',
+                'footer-note': 'Мы не нарушаем законодательство и не работаем с приватными данными',
+                'chat-title': 'AI-консультант',
+                'chat-welcome': '👋 Здравствуйте! Я AI-помощник «Белых нитей». Чем могу помочь? Напишите ваш вопрос.',
+                'chat-placeholder': 'Напишите сообщение...',
+                'chat-send': 'Отправить'
+            },
+            en: {
+                'nav-services': 'Services',
+                'nav-process': 'Process',
+                'nav-cases': 'Cases',
+                'nav-cta': 'Discuss task',
+                'hero-badge': 'OSINT investigations since 2015',
+                'hero-title1': 'Search, analysis and verification',
+                'hero-title2': 'of data from open sources',
+                'hero-desc': 'Identification of hidden connections, asset search, identification of anonymous persons, restoration of deleted content and analysis of digital threats.',
+                'hero-btn1': 'Submit a request',
+                'hero-btn2': 'Explore services',
+                'services-label': '— Services',
+                'services-title': 'What we',
+                'services-title-highlight': 'can do',
+                'services-desc': 'Full range of OSINT work — from person search to digital threat analysis',
+                's1-title': 'Digital Profile',
+                's1-desc': 'Complete portrait of a person using open data: social networks, registries, media.',
+                's1-tag': 'Identification',
+                's2-title': 'Assets & Bankruptcy',
+                's2-desc': 'Search for real estate, accounts, court histories and signs of bankruptcy.',
+                's2-tag': 'Finance',
+                's3-title': 'Sanctions Lists',
+                's3-desc': 'Verification against all international sanctions databases and registries.',
+                's3-tag': 'Compliance',
+                's4-title': 'Link Analysis',
+                's4-desc': 'Identification of hidden connections between people, groups and communities.',
+                's4-tag': 'Networks',
+                's5-title': 'Anonymous Identification',
+                's5-desc': 'Identification of owners of anonymous accounts and pseudonyms.',
+                's5-tag': 'Anonymity',
+                's6-title': 'Cyber Threats',
+                's6-desc': 'Phishing detection, breach analysis, offender profiling.',
+                's6-tag': 'Security',
+                's7-title': 'Content Recovery',
+                's7-desc': 'Search for deleted pages, archives and hidden publications.',
+                's7-tag': 'Archiving',
+                's8-title': 'Location Tracking',
+                's8-desc': 'Determination of current location using digital footprints.',
+                's8-tag': 'Geolocation',
+                'process-label': '— Process',
+                'process-title': 'How we',
+                'process-title-highlight': 'work',
+                'process-desc': 'Transparent process from task submission to final report',
+                'p1-title': 'Assessment',
+                'p1-desc': 'Analyze the task, provide cost and timeline within several hours.',
+                'p2-title': 'Payment',
+                'p2-desc': 'Work only after 100% prepayment. Price is fixed before start.',
+                'p3-title': 'Investigation',
+                'p3-desc': 'Team uses all available sources and advanced OSINT methods.',
+                'p4-title': 'Result',
+                'p4-desc': 'Deliver report in convenient format: PDF, Excel, dashboard or presentation.',
+                'process-cta': 'Discuss task',
+                'cases-label': '— Cases',
+                'cases-title': 'Our',
+                'cases-title-highlight': 'investigations',
+                'cases-desc': 'Real examples of work performed by our team',
+                'c1-tag': 'Identity',
+                'c1-title': 'Anonymous blackmailer identification',
+                'c1-desc': 'Using a nickname and photo fragment, we identified the real person and provided data to law enforcement.',
+                'c2-tag': 'Assets',
+                'c2-title': 'Hidden real estate in Europe',
+                'c2-desc': 'Found 4 properties registered through offshore companies for the defendant.',
+                'c3-tag': 'Monitoring',
+                'c3-desc': 'Recovered a deleted archive with client database, identified breach source within the organization.',
+                'c4-tag': 'Connections',
+                'c4-title': 'Criminal network in Telegram',
+                'c4-desc': 'Analyzed 40+ channels, identified organizers and their cryptocurrency wallets.',
+                'contact-label': '— Contacts',
+                'contact-title': 'Contact',
+                'contact-title-highlight': 'us',
+                'contact-desc': 'The easiest way is to write to the owner or co-owner of the forum',
+                'contact-owner': 'owner',
+                'contact-coowner': 'co-owner',
+                'contact-how': 'How to submit a task correctly',
+                'contact-q1': 'What we are looking for — person, company, asset or breach.',
+                'contact-q2': 'What is already known — full name, links, nicknames, numbers.',
+                'contact-q3': 'What result is needed — full report, single fact or monitoring.',
+                'contact-q4': 'Deadlines — if critical, specify immediately.',
+                'contact-note': 'Requests without clear description are not considered.',
+                'footer-text': 'OSINT investigations using open data',
+                'footer-note': 'We comply with the law and do not work with private databases',
+                'chat-title': 'AI Assistant',
+                'chat-welcome': '👋 Hello! I am the AI assistant of "White Threads". How can I help? Ask your question.',
+                'chat-placeholder': 'Type a message...',
+                'chat-send': 'Send'
+            },
+            fr: {
+                'nav-services': 'Services',
+                'nav-process': 'Processus',
+                'nav-cases': 'Cas',
+                'nav-cta': 'Discuter',
+                'hero-badge': 'Enquêtes OSINT depuis 2015',
+                'hero-title1': 'Recherche, analyse et vérification',
+                'hero-title2': 'de données provenant de sources ouvertes',
+                'hero-desc': 'Identification de liens cachés, recherche d\'actifs, identification d\'anonymes, restauration de contenu supprimé et analyse des menaces numériques.',
+                'hero-btn1': 'Soumettre une demande',
+                'hero-btn2': 'Découvrir les services',
+                'services-label': '— Services',
+                'services-title': 'Ce que nous',
+                'services-title-highlight': 'savons faire',
+                'services-desc': 'Gamme complète de travaux OSINT — de la recherche de personnes à l\'analyse des menaces numériques',
+                's1-title': 'Profil numérique',
+                's1-desc': 'Portrait complet d\'une personne à partir de données ouvertes: réseaux sociaux, registres, médias.',
+                's1-tag': 'Identification',
+                's2-title': 'Actifs et faillite',
+                's2-desc': 'Recherche de biens immobiliers, comptes, antécédents judiciaires et signes de faillite.',
+                's2-tag': 'Finances',
+                's3-title': 'Listes de sanctions',
+                's3-desc': 'Vérification par rapport à toutes les bases de données de sanctions internationales.',
+                's3-tag': 'Conformité',
+                's4-title': 'Analyse de liens',
+                's4-desc': 'Identification des connexions cachées entre personnes, groupes et communautés.',
+                's4-tag': 'Réseaux',
+                's5-title': 'Identification anonyme',
+                's5-desc': 'Identification des propriétaires de comptes anonymes et de pseudonymes.',
+                's5-tag': 'Anonymat',
+                's6-title': 'Menaces cybernétiques',
+                's6-desc': 'Détection de phishing, analyse de fuites, profilage des auteurs.',
+                's6-tag': 'Sécurité',
+                's7-title': 'Récupération de contenu',
+                's7-desc': 'Recherche de pages supprimées, archives et publications cachées.',
+                's7-tag': 'Archivage',
+                's8-title': 'Localisation',
+                's8-desc': 'Détermination de la position actuelle à partir des traces numériques.',
+                's8-tag': 'Géolocalisation',
+                'process-label': '— Processus',
+                'process-title': 'Comment nous',
+                'process-title-highlight': 'travaillons',
+                'process-desc': 'Processus transparent de la soumission de la tâche au rapport final',
+                'p1-title': 'Évaluation',
+                'p1-desc': 'Analyse de la tâche, estimation des coûts et délais en quelques heures.',
+                'p2-title': 'Paiement',
+                'p2-desc': 'Nous travaillons uniquement après un prépaiement de 100%. Le prix est fixé avant le début.',
+                'p3-title': 'Enquête',
+                'p3-desc': 'L\'équipe utilise toutes les sources disponibles et les méthodes OSINT avancées.',
+                'p4-title': 'Résultat',
+                'p4-desc': 'Livraison du rapport dans un format pratique: PDF, Excel, tableau de bord ou présentation.',
+                'process-cta': 'Discuter',
+                'cases-label': '— Cas',
+                'cases-title': 'Nos',
+                'cases-title-highlight': 'enquêtes',
+                'cases-desc': 'Exemples réels de travaux effectués par notre équipe',
+                'c1-tag': 'Identité',
+                'c1-title': 'Identification d\'un maître-chanteur anonyme',
+                'c1-desc': 'À partir d\'un pseudo et d\'un fragment de photo, nous avons identifié la personne réelle et transmis les données aux forces de l\'ordre.',
+                'c2-tag': 'Actifs',
+                'c2-title': 'Biens immobiliers cachés en Europe',
+                'c2-desc': 'Découverte de 4 propriétés enregistrées via des sociétés offshore pour le mis en cause.',
+                'c3-tag': 'Surveillance',
+                'c3-desc': 'Récupération d\'une archive supprimée avec la base clients, identification de la source de la fuite.',
+                'c4-tag': 'Liens',
+                'c4-title': 'Réseau criminel sur Telegram',
+                'c4-desc': 'Analyse de plus de 40 canaux, identification des organisateurs et de leurs portefeuilles cryptographiques.',
+                'contact-label': '— Contacts',
+                'contact-title': 'Contactez',
+                'contact-title-highlight': 'nous',
+                'contact-desc': 'Le plus simple est d\'écrire au propriétaire ou au copropriétaire du forum',
+                'contact-owner': 'propriétaire',
+                'contact-coowner': 'copropriétaire',
+                'contact-how': 'Comment formuler une demande correctement',
+                'contact-q1': 'Ce que nous recherchons — personne, entreprise, actif ou fuite.',
+                'contact-q2': 'Ce qui est déjà connu — nom, liens, pseudos, numéros.',
+                'contact-q3': 'Résultat souhaité — rapport complet, fait unique ou surveillance.',
+                'contact-q4': 'Délais — si critiques, précisez-les immédiatement.',
+                'contact-note': 'Les demandes sans description claire ne sont pas traitées.',
+                'footer-text': 'Enquêtes OSINT à partir de données ouvertes',
+                'footer-note': 'Nous respectons la loi et ne travaillons pas avec des bases de données privées',
+                'chat-title': 'Assistant IA',
+                'chat-welcome': '👋 Bonjour! Je suis l\'assistant IA de "White Threads". Comment puis-je vous aider? Posez votre question.',
+                'chat-placeholder': 'Écrivez un message...',
+                'chat-send': 'Envoyer'
+            }
+        };
+
+        let currentLang = 'ru';
+
+        function switchLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang] && translations[lang][key]) {
+                    el.textContent = translations[lang][key];
+                }
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (translations[lang] && translations[lang][key]) {
+                    el.placeholder = translations[lang][key];
+                }
+            });
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+        }
+
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                switchLanguage(btn.dataset.lang);
+            });
+        });
+
+        // ============================================================
+        // 2. ШАПКА ПРИ СКРОЛЛЕ
+        // ============================================================
+
+        const header = document.getElementById('header');
+        window.addEventListener('scroll', () => {
+            header.classList.toggle('scrolled', window.scrollY > 50);
+        });
+
+        // ============================================================
+        // 3. ПОЯВЛЕНИЕ ПРИ СКРОЛЛЕ
+        // ============================================================
+
+        const revealElements = document.querySelectorAll(
+            '.reveal, .reveal-left, .reveal-right, .reveal-scale'
+        );
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, {
+            threshold: 0.05,
+            rootMargin: '0px 0px -40px 0px'
+        });
+
+        revealElements.forEach(el => {
+            observer.observe(el);
+        });
+
+        // ============================================================
+        // 4. ПЛАВНЫЙ СКРОЛЛ
+        // ============================================================
+
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    const offset = 80;
+                    window.scrollTo({
+                        top: target.getBoundingClientRect().top + window.pageYOffset - offset,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+
+        // ============================================================
+        // 5. ЧАТ-КОНСУЛЬТАНТ (QROQ API)
+        // ============================================================
+
+        const chatToggle = document.getElementById('chatToggle');
+        const chatWindow = document.getElementById('chatWindow');
+        const chatClose = document.getElementById('chatClose');
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const chatSend = document.getElementById('chatSend');
+
+        const QROQ_API_KEY = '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';
+        const QROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+        let isChatOpen = false;
+        let isProcessing = false;
+
+        chatToggle.addEventListener('click', () => {
+            isChatOpen = !isChatOpen;
+            chatWindow.classList.toggle('open', isChatOpen);
+        });
+
+        chatClose.addEventListener('click', () => {
+            isChatOpen = false;
+            chatWindow.classList.remove('open');
+        });
+
+        function addMessage(text, type) {
+            const div = document.createElement('div');
+            div.className = `chat-msg ${type}`;
+            div.textContent = text;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const div = document.createElement('div');
+            div.className = 'chat-msg bot';
+            div.id = 'typingIndicator';
+            div.innerHTML = `
+                <div class="typing">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typingIndicator');
+            if (el) el.remove();
+        }
+
+        async function sendToQroq(message) {
+            try {
+                const response = await fetch(QROQ_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${QROQ_API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: 'mixtral-8x7b-32768',
+                        messages: [
+                            {
+                                role: 'system',
+                                content: `Ты — AI-консультант компании «Белые нити» (OSINT-расследования). 
+                                Твоя задача: помогать клиентам с вопросами об услугах, процессе работы, сроках, стоимости.
+                                Отвечай кратко, по делу, вежливо.
+                                Если клиент хочет оставить заявку — направь его в раздел "Обсудить задачу" или к контактам @osintpicture и @osintoholic.
+                                Ты работаешь на русском языке.`
+                            },
+                            {
+                                role: 'user',
+                                content: message
+                            }
+                        ],
+                        temperature: 0.7,
+                        max_tokens: 500
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.text();
+                    throw new Error(`API Error: ${response.status} - ${errorData}`);
+                }
+
+                const data = await response.json();
+                return data.choices[0].message.content;
+            } catch (error) {
+                console.error('QROQ API Error:', error);
+                return 'Извините, произошла ошибка при подключении к AI-помощнику. Пожалуйста, попробуйте позже или напишите напрямую @osintpicture.';
+            }
+        }
+
+        async function handleSend() {
+            const message = chatInput.value.trim();
+            if (!message || isProcessing) return;
+
+            isProcessing = true;
+            chatSend.disabled = true;
+
+            addMessage(message, 'user');
+            chatInput.value = '';
+
+            addTypingIndicator();
+
+            try {
+                const response = await sendToQroq(message);
+                removeTypingIndicator();
+                addMessage(response, 'bot');
+            } catch (error) {
+                removeTypingIndicator();
+                addMessage('Извините, произошла ошибка. Попробуйте позже.', 'bot');
+            }
+
+            isProcessing = false;
+            chatSend.disabled = false;
+        }
+
+        chatSend.addEventListener('click', handleSend);
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSend();
+            }
+        });
+
+        // Быстрые вопросы (клик по приветствию не нужен, но можно добавить подсказки)
+        // Если нужно — добавлю пресеты
+
+        // ============================================================
+        // 6. НАЧАЛЬНЫЙ ПЕРЕВОД
+        // ============================================================
+
+        // Переключаем на русский по умолчанию (уже и так)
+        // Но если нужно — можно вызвать switchLanguage('ru');
+    </script>
+
+</body>
+</html>
